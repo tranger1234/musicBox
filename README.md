@@ -22,6 +22,12 @@
 
 发布包里已内置 ffmpeg 和 whisper.cpp 的 Windows 二进制（在 `tools/` 目录），不要删。
 
+运行环境：Windows 10 / 11（64 位）。自 v1.0.1 起发布包已内置 VC++ 运行库（`vcruntime140.dll` 等，与 `musicBox.exe` 同级），**无需另行安装 Visual C++ Redistributable**。
+
+## 常见问题
+
+- **双击报错「找不到 VCRUNTIME140_1.dll」**：这是 v1.0.0 的问题（未内置 VC++ 运行库），升级到 v1.0.1 或更新版本即可解决，不用装任何运行库。
+
 ## 已知限制
 
 - **伴奏干扰**：whisper 本是语音识别模型，伴奏越强、人声越弱，准确率越低；现场版、说唱、合唱更难

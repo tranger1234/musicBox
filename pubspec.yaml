@@ -1,7 +1,7 @@
 name: music_box
 description: "musicBox - 本地离线音频转歌词工具（whisper.cpp）"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.5.0

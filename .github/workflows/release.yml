@@ -70,6 +70,40 @@ jobs:
           Copy-Item README.md dist/使用说明-README.md
           Get-ChildItem dist -Recurse | Select-Object FullName, Length
 
+      - name: Bundle MSVC runtime DLLs
+        shell: pwsh
+        run: |
+          # Flutter Windows apps need the MSVC runtime; bundle it next to the exe
+          # so users without VC++ Redistributable installed can run the app.
+          $roots = @()
+          foreach ($base in @("C:\Program Files\Microsoft Visual Studio", "C:\Program Files (x86)\Microsoft Visual Studio")) {
+            if (Test-Path $base) {
+              $roots += Get-ChildItem -Path (Join-Path $base "*\*\VC\Redist\MSVC") -Directory -ErrorAction SilentlyContinue
+            }
+          }
+          if (-not $roots) { throw "MSVC Redist directory not found under any Visual Studio install" }
+          $crtDirs = foreach ($root in $roots) {
+            Get-ChildItem $root.FullName -Directory | ForEach-Object {
+              $x64 = Join-Path $_.FullName "x64"
+              if (Test-Path $x64) {
+                Get-ChildItem $x64 -Directory -Filter "Microsoft.VC*.CRT" | ForEach-Object {
+                  [PSCustomObject]@{ Version = $_.Parent.Parent.Name; Path = $_.FullName }
+                }
+              }
+            }
+          }
+          $crt = $crtDirs | Sort-Object { [version]$_.Version } -Descending | Select-Object -First 1
+          if (-not $crt) { throw "Microsoft.VC*.CRT x64 directory not found in MSVC Redist" }
+          Write-Host "Using MSVC CRT $($crt.Version) from $($crt.Path)"
+          Copy-Item (Join-Path $crt.Path "*.dll") dist/ -Force
+          # whisper-cli.exe may need the same runtime; put a copy next to it too.
+          Copy-Item (Join-Path $crt.Path "*.dll") dist/tools/whisper/ -Force
+          foreach ($dll in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")) {
+            if (-not (Test-Path (Join-Path "dist" $dll))) { throw "Required runtime DLL missing from dist: $dll" }
+            Write-Host "bundled $dll"
+          }
+          Get-ChildItem dist -Filter *.dll | Select-Object Name, Length
+
       - name: Zip release
         shell: pwsh
         run: Compress-Archive -Path dist/* -DestinationPath musicBox-windows-x64.zip -Force
@@ -87,4 +121,5 @@ jobs:
             **使用方法**：下载 `musicBox-windows-x64.zip`，解压后双击 `musicBox.exe`；首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像）。
 
             支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA，可导出 LRC / TXT / SRT。
+            发布包已内置 VC++ 运行库，无需另装 Visual C++ Redistributable。
             注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。
