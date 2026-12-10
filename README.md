@@ -1,0 +1,53 @@
+# musicBox
+
+本地离线音频转歌词工具：把音乐文件（MP3 为主）识别成带时间戳的歌词，可编辑、导出 LRC / TXT / SRT。
+
+识别引擎是 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)，完全在本机运行，**免费、无需 API key、音频不上传**。界面用 Flutter 开发，当前发布 Windows 版，后续可扩展安卓 / iOS。
+
+## 功能
+
+- 拖拽或选择音频文件，可多选排队依次识别
+- 支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF（ffmpeg 统一转换）
+- 语言可选：中文（默认）/ 自动检测 / 英文 / 日文 / 韩文
+- 模型三档：tiny（约 75 MB）/ base（约 142 MB）/ small（约 466 MB，中文歌词推荐）
+- 识别进度实时显示，结果按时间戳分行展示
+- 每行歌词可直接点击修改
+- 导出 LRC / TXT / SRT（导出到「下载/musicBox」文件夹），一键复制全文
+
+## 下载安装（Windows）
+
+1. 到本仓库的 Releases 页面下载 `musicBox-windows-x64.zip`
+2. 解压到任意文件夹，双击 `musicBox.exe` 即可，免安装
+3. 首次使用先点「下载模型」：默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像。模型存在应用数据目录，只需下载一次
+
+发布包里已内置 ffmpeg 和 whisper.cpp 的 Windows 二进制（在 `tools/` 目录），不要删。
+
+## 已知限制
+
+- **伴奏干扰**：whisper 本是语音识别模型，伴奏越强、人声越弱，准确率越低；现场版、说唱、合唱更难
+- 模型越大越准但越慢：small 在普通 CPU 上识别一首 4 分钟的歌通常需要几分钟
+- 纯音乐或无人声段落可能输出为空，或出现幻觉文本（不存在的词句），导出前请人工检查一遍
+- 识别结果的时间戳是分段级，不是逐字级，LRC 对轴可能需要微调
+
+## 后续计划
+
+- 安卓 / iOS 版（Flutter 一套代码，识别引擎需换移动端方案）
+- 人声分离预处理（如 Demucs）后再识别，提高歌词准确率
+- 历史记录、批量导出
+
+## 开发
+
+```bash
+flutter pub get
+flutter run -d windows
+```
+
+发布由 GitHub Actions 自动完成：推送 `v*` 标签后，在 windows-latest 上编译、打包 ffmpeg 与 whisper.cpp 二进制、创建 Release。
+
+安卓 / iOS 骨架尚未生成，需要时运行 `flutter create --platforms=android,ios .` 补齐后再适配移动端识别引擎。
+
+## 致谢
+
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp)（MIT）与 OpenAI Whisper 模型
+- [FFmpeg](https://ffmpeg.org)（发布包内为 gyan.dev essentials 静态构建）
+- 界面视觉参考 [LeiBox](https://leibox.pantoria.cn) 组件库的玻璃卡片与点阵加载

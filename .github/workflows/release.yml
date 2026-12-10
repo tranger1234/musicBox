@@ -1,0 +1,90 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Download ffmpeg (essentials static build)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_pkg -Force
+          $ffmpeg = Get-ChildItem ffmpeg_pkg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $ffmpeg) { throw "ffmpeg.exe not found in archive" }
+          New-Item -ItemType Directory -Force -Path dist/tools/ffmpeg | Out-Null
+          Copy-Item $ffmpeg.FullName dist/tools/ffmpeg/ffmpeg.exe
+
+      - name: Download whisper.cpp Windows binary
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip" -OutFile whisper.zip
+          Expand-Archive whisper.zip -DestinationPath whisper_pkg -Force
+          Get-ChildItem whisper_pkg -Recurse | Select-Object FullName
+          New-Item -ItemType Directory -Force -Path dist/tools/whisper | Out-Null
+          # Copy the whole Release folder contents (exe + dlls) so no dependency is missed.
+          $cli = Get-ChildItem whisper_pkg -Recurse -Filter whisper-cli.exe | Select-Object -First 1
+          if (-not $cli) { $cli = Get-ChildItem whisper_pkg -Recurse -Filter main.exe | Select-Object -First 1 }
+          if (-not $cli) { throw "whisper-cli.exe/main.exe not found in archive" }
+          Copy-Item (Join-Path $cli.DirectoryName '*') dist/tools/whisper/ -Recurse -Force
+
+      - name: Assemble release folder
+        shell: pwsh
+        run: |
+          $buildOut = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $buildOut)) { $buildOut = "build/windows/runner/Release" }
+          Get-ChildItem $buildOut
+          Copy-Item "$buildOut/*" dist/ -Recurse -Force
+          Copy-Item README.md dist/使用说明-README.md
+          Get-ChildItem dist -Recurse | Select-Object FullName, Length
+
+      - name: Zip release
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath musicBox-windows-x64.zip -Force
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: musicBox-windows-x64.zip
+          generate_release_notes: true
+          body: |
+            ## musicBox Windows 版
+
+            本地离线把音乐识别成带时间戳的歌词（whisper.cpp），免费、无需 API key。
+
+            **使用方法**：下载 `musicBox-windows-x64.zip`，解压后双击 `musicBox.exe`；首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像）。
+
+            支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA，可导出 LRC / TXT / SRT。
+            注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。
