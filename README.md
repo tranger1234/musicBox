@@ -2,17 +2,17 @@
 
 本地离线音频转歌词工具：把音乐文件（MP3 为主）识别成带时间戳的歌词，可编辑、导出 LRC / TXT / SRT。
 
-识别引擎是 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)，完全在本机运行，**免费、无需 API key、音频不上传**。界面用 Flutter 开发，当前发布 Windows 版，后续可扩展安卓 / iOS。
+识别引擎是 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)，完全在本机运行，**免费、无需 API key、音频不上传**。界面用 Flutter 开发，发布 Windows 与安卓版（功能对齐），后续可扩展 iOS。
 
 ## 功能
 
-- 拖拽或选择音频文件，可多选排队依次识别
-- 支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF（ffmpeg 统一转换）
+- 拖拽（Windows）或选择音频文件，可多选排队依次识别；安卓还支持从其他 App 分享音频进来
+- Windows 支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF（ffmpeg 统一转换）；安卓支持 MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS（系统 MediaCodec 解码，WMA / AIFF 系统不支持，请先转 MP3）
 - 语言可选：中文（默认）/ 自动检测 / 英文 / 日文 / 韩文
 - 模型三档：tiny（约 75 MB）/ base（约 142 MB）/ small（约 466 MB，中文歌词推荐）
 - 识别进度实时显示，结果按时间戳分行展示
 - 每行歌词可直接点击修改
-- 导出 LRC / TXT / SRT（导出到「下载/musicBox」文件夹），一键复制全文
+- 导出 LRC / TXT / SRT（导出到「下载/musicBox」文件夹），一键复制全文；安卓另支持分享面板导出
 
 ## 下载安装（Windows）
 
@@ -23,6 +23,14 @@
 发布包里已内置 ffmpeg 和 whisper.cpp 的 Windows 二进制（在 `tools/` 目录），不要删。
 
 运行环境：Windows 10 / 11（64 位）。自 v1.0.1 起发布包已内置 VC++ 运行库（`vcruntime140.dll` 等，与 `musicBox.exe` 同级），**无需另行安装 Visual C++ Redistributable**。
+
+## 下载安装（安卓）
+
+1. 到本仓库的 Releases 页面下载 `musicBox-android-arm64.apk`（arm64 机型，绝大多数现代安卓手机）
+2. 安装时允许「安装未知来源应用」；APK 为 debug 签名（与作者其他项目一致），系统若提示风险请确认来源为本仓库后继续
+3. 首次使用到「设置」页下载模型：默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像，建议 Wi-Fi 下载。模型与 Windows 版通用，只需下载一次
+4. 界面为 iOS 26 液态玻璃风格：首页添加文件并开始识别，歌词页逐行编辑与导出，设置页切换语言 / 模型 / 镜像
+5. 导出文件在系统「下载/musicBox」文件夹，也可通过分享面板发给其他 App；识别全程离线，音频不上传
 
 ## 常见问题
 
@@ -37,7 +45,7 @@
 
 ## 后续计划
 
-- 安卓 / iOS 版（Flutter 一套代码，识别引擎需换移动端方案）
+- iOS 版（Flutter 一套代码，识别引擎需适配）
 - 人声分离预处理（如 Demucs）后再识别，提高歌词准确率
 - 历史记录、批量导出
 
@@ -45,15 +53,14 @@
 
 ```bash
 flutter pub get
-flutter run -d windows
+flutter run -d windows   # 或 flutter run -d <安卓设备>
 ```
 
-发布由 GitHub Actions 自动完成：推送 `v*` 标签后，在 windows-latest 上编译、打包 ffmpeg 与 whisper.cpp 二进制、创建 Release。
+发布由 GitHub Actions 自动完成：推送 `v*` 标签后，windows-latest 编译 Windows 版并打包 ffmpeg 与 whisper.cpp 二进制，ubuntu-latest 编译安卓 APK（whisper.cpp 源码经 CMake/NDK 静态编入，固定 v1.9.5），两者一起创建 Release。
 
-安卓 / iOS 骨架尚未生成，需要时运行 `flutter create --platforms=android,ios .` 补齐后再适配移动端识别引擎。
 
 ## 致谢
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp)（MIT）与 OpenAI Whisper 模型
 - [FFmpeg](https://ffmpeg.org)（发布包内为 BtbN win64 lgpl 静态构建）
-- 界面视觉参考 [LeiBox](https://leibox.pantoria.cn) 组件库的玻璃卡片与点阵加载
+- 界面视觉参考 [LeiBox](https://leibox.pantoria.cn) 组件库的液态玻璃导航、玻璃卡片、胶囊状态与点阵加载

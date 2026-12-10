@@ -6,3 +6,5 @@ build/
 tools/
 models/
 *.bin
+*.apk
+musicBox-windows-x64.zip

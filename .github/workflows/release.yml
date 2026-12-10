@@ -1,4 +1,4 @@
-name: Release Windows
+name: Release
 
 on:
   push:
@@ -108,18 +108,78 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path dist/* -DestinationPath musicBox-windows-x64.zip -Force
 
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: musicBox-windows-x64.zip
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Android APK (arm64)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Rename APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk musicBox-android-arm64.apk
+          ls -la musicBox-android-arm64.apk
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: musicBox-android-arm64.apk
+
+  release:
+    needs: [build-windows, build-android]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: musicBox-windows-x64.zip
+          files: |
+            musicBox-windows-x64.zip
+            musicBox-android-arm64.apk
           generate_release_notes: true
           body: |
-            ## musicBox Windows 版
+            ## musicBox
 
-            本地离线把音乐识别成带时间戳的歌词（whisper.cpp），免费、无需 API key。
+            本地离线把音乐识别成带时间戳的歌词（whisper.cpp），免费、无需 API key，音频不上传。
 
-            **使用方法**：下载 `musicBox-windows-x64.zip`，解压后双击 `musicBox.exe`；首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像）。
+            **Windows 版**：下载 `musicBox-windows-x64.zip`，解压后双击 `musicBox.exe`（已内置 VC++ 运行库）。
+            **安卓版**：下载 `musicBox-android-arm64.apk` 安装（arm64 机型；需允许安装未知来源应用，debug 签名）。
 
-            支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA，可导出 LRC / TXT / SRT。
-            发布包已内置 VC++ 运行库，无需另装 Visual C++ Redistributable。
-            注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。
+            首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像；两平台模型通用）。
+            支持多文件排队、语言选择、逐行编辑、导出 LRC / TXT / SRT、复制全文；安卓版另支持从其他 App 分享音频进来、分享导出。
+            注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。安卓系统不支持 WMA / AIFF，请先转 MP3。
