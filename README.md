@@ -49,5 +49,5 @@ flutter run -d windows
 ## 致谢
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp)（MIT）与 OpenAI Whisper 模型
-- [FFmpeg](https://ffmpeg.org)（发布包内为 gyan.dev essentials 静态构建）
+- [FFmpeg](https://ffmpeg.org)（发布包内为 BtbN win64 lgpl 静态构建）
 - 界面视觉参考 [LeiBox](https://leibox.pantoria.cn) 组件库的玻璃卡片与点阵加载
