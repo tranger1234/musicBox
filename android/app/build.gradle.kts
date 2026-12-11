@@ -105,3 +105,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 本地曲库「选择文件夹导入」遍历 SAF 目录树
+    implementation("androidx.documentfile:documentfile:1.0.0")
+}
