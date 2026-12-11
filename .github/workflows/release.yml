@@ -16,6 +16,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # windows-latest 新镜像 bash 里没了 unzip，flutter-action 解压 SDK 会失败；
+      # Git for Windows 自带 unzip.exe，把它加进 PATH。
+      - name: Add Git usr/bin to PATH (unzip for flutter-action)
+        shell: pwsh
+        run: echo "C:\Program Files\Git\usr\bin" >> $env:GITHUB_PATH
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
