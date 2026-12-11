@@ -1,12 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 模型下载需要联网；识别本身完全离线 -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 本地曲库：扫描手机已下载歌曲（Android 13+ 用 READ_MEDIA_AUDIO，
-         旧版用 READ_EXTERNAL_STORAGE，上限到 Android 12） -->
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
 
     <application
         android:label="musicBox"

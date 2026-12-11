@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import 'core.dart';
-import 'library.dart';
 import 'widgets.dart';
 
 /// 安卓界面：iOS 26 液态玻璃风格。
@@ -23,14 +22,14 @@ class MobileHome extends StatefulWidget {
 class _MobileHomeState extends State<MobileHome>
     with SingleTickerProviderStateMixin {
   int _tab = 0;
-  // 胶囊位置以 tab 索引为单位（0/1/2/3），必须放宽 AnimationController
-  // 默认的 0~1 取值范围，否则目标值会被钳在 1，胶囊滑不到后面的 tab。
+  // 胶囊位置以 tab 索引为单位（0/1/2），必须放宽 AnimationController
+  // 默认的 0~1 取值范围，否则目标值 2 会被钳在 1，胶囊滑不到「设置」。
   // 上下各留 1 的余量，让欠阻尼弹簧的过冲能显出来（容器有 ClipRRect 裁剪）。
   late final AnimationController _navAnim = AnimationController(
     vsync: this,
     value: 0,
     lowerBound: -1,
-    upperBound: 4,
+    upperBound: 3,
   );
 
   AppController get c => widget.controller;
@@ -73,15 +72,7 @@ class _MobileHomeState extends State<MobileHome>
                   Expanded(
                     child: IndexedStack(
                       index: _tab,
-                      children: [
-                        _homeTab(),
-                        LibraryTab(
-                          controller: c,
-                          onAddedToQueue: () => _goTab(0),
-                        ),
-                        _lyricsTab(),
-                        _settingsTab(),
-                      ],
+                      children: [_homeTab(), _lyricsTab(), _settingsTab()],
                     ),
                   ),
                 ],
@@ -226,7 +217,7 @@ class _MobileHomeState extends State<MobileHome>
           ),
           const SizedBox(height: 5),
           const Text(
-            'MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS\n可多选排队、从其他 App 分享进来，或到「曲库」批量选已下载歌曲',
+            'MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS\n可多选排队，也支持从其他 App 分享进来',
             textAlign: TextAlign.center,
             style:
                 TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.55),
@@ -319,7 +310,7 @@ class _MobileHomeState extends State<MobileHome>
     return GestureDetector(
       onTap: () {
         c.selectJob(job);
-        if (job.segments.isNotEmpty) _goTab(2);
+        if (job.segments.isNotEmpty) _goTab(1);
       },
       child: LiquidGlass(
         radius: 24,
@@ -761,7 +752,7 @@ class _MobileHomeState extends State<MobileHome>
               ),
               SizedBox(height: 10),
               Text(
-                'musicBox v1.2.0 · 本地离线识别，音频不上传。\n'
+                'musicBox v1.1.0 · 本地离线识别，音频不上传。\n'
                 '引擎 whisper.cpp，模型与 Windows 版通用。\n'
                 '安卓支持 MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS；'
                 'WMA / AIFF 为系统编解码不支持的格式，请先转成 MP3。\n'
@@ -935,7 +926,6 @@ class _MobileHomeState extends State<MobileHome>
   Widget _capsuleNav() {
     const tabs = [
       (Icons.home_rounded, '首页'),
-      (Icons.library_music_rounded, '曲库'),
       (Icons.lyrics_rounded, '歌词'),
       (Icons.tune_rounded, '设置'),
     ];
