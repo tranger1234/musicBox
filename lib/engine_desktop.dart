@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 
 import 'core.dart';
+import 'embedded_lyrics.dart';
 
 /// Windows / 桌面引擎：ffmpeg 转 16kHz 单声道 WAV + whisper-cli 子进程。
 class DesktopEngine implements TranscribeEngine {
@@ -34,6 +35,9 @@ class DesktopEngine implements TranscribeEngine {
 
   String get _ffmpeg => _findTool(Platform.isWindows ? 'ffmpeg.exe' : 'ffmpeg');
 
+  String get _ffprobe =>
+      _findTool(Platform.isWindows ? 'ffprobe.exe' : 'ffprobe');
+
   String get _whisper {
     final cli = _findTool(
       Platform.isWindows ? 'whisper-cli.exe' : 'whisper-cli',
@@ -51,6 +55,55 @@ class DesktopEngine implements TranscribeEngine {
   }
 
   @override
+  Future<EmbeddedLyrics?> readEmbeddedLyrics(String audioPath) async {
+    try {
+      final result = await Process.run(_ffprobe, [
+        '-v',
+        'error',
+        '-show_entries',
+        'format_tags:stream_tags',
+        '-of',
+        'json',
+        audioPath,
+      ]);
+      if (result.exitCode != 0) return null;
+      final data = jsonDecode('${result.stdout}') as Map;
+      String? findInTags(Object? tags) {
+        if (tags is! Map) return null;
+        for (final entry in tags.entries) {
+          final key = '${entry.key}'.toLowerCase();
+          if (key == 'lyrics' ||
+              key == 'unsyncedlyrics' ||
+              key == 'unsynced lyrics' ||
+              key == 'syncedlyrics' ||
+              key == 'synced lyrics' ||
+              key.startsWith('lyrics-') ||
+              key.startsWith('unsyncedlyrics-')) {
+            final value = '${entry.value}'.trim();
+            if (value.isNotEmpty) return value;
+          }
+        }
+        return null;
+      }
+
+      var text = findInTags((data['format'] as Map?)?['tags']);
+      if (text == null && data['streams'] is List) {
+        for (final stream in data['streams'] as List) {
+          if (stream is Map) {
+            text = findInTags(stream['tags']);
+            if (text != null) break;
+          }
+        }
+      }
+      if (text == null) return null;
+      final lines = parseLyricText(text);
+      return lines.isEmpty ? null : EmbeddedLyrics(lines, 'ffprobe 元数据');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
   Future<List<Segment>> transcribe({
     required String audioPath,
     required String modelPath,
@@ -65,6 +118,8 @@ class DesktopEngine implements TranscribeEngine {
         '-y',
         '-i',
         audioPath,
+        '-map',
+        '0:a:0',
         '-vn',
         '-ar',
         '16000',

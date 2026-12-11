@@ -7,21 +7,70 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'embedded_lyrics.dart';
 import 'engine_android.dart';
 import 'engine_desktop.dart';
 
-/// 支持的音频格式。Windows 由 ffmpeg 解码，安卓由系统 MediaCodec 解码
-/// （wma/aiff 安卓系统不支持，会给出明确提示）。
+/// 支持的音频格式。Windows 与安卓均由内置 ffmpeg 解码。
 const supportedExtensions = [
   'mp3',
   'flac',
   'm4a',
+  'm4b',
   'wav',
+  'wave',
   'ogg',
+  'oga',
   'aac',
   'wma',
   'opus',
   'aiff',
+  'aif',
+  'ape',
+  'amr',
+  'awb',
+  'tta',
+  'wv',
+  'spx',
+  'mp2',
+  'mpa',
+  'ac3',
+  'eac3',
+  'dts',
+  'mka',
+  'mkv',
+  'mp4',
+  'mov',
+  'webm',
+  'caf',
+  'au',
+  'snd',
+  'ra',
+  'rm',
+  'mid',
+  'midi',
+  'voc',
+  'vox',
+  'gsm',
+  'oma',
+  'at3',
+  'aa3',
+  'shn',
+  'aifc',
+  'w64',
+  'rf64',
+  'bwf',
+  'm4p',
+  '3gp',
+  '3gpp',
+  'amrwb',
+];
+
+/// 文件选择器额外放行平台加密格式，选中后在队列里明确提示不支持，
+/// 避免用户以为是软件没读到文件。
+final pickerExtensions = [
+  ...supportedExtensions,
+  ...encryptedExtensions,
 ];
 
 class WhisperModel {
@@ -63,12 +112,20 @@ class Job {
   double progress = 0;
   String? error;
   List<Segment> segments = [];
+
+  /// 结果来源：内嵌歌词（附标签类型）或 whisper 识别。
+  String? sourceLabel;
+  bool get isEmbeddedLyrics =>
+      sourceLabel != null && sourceLabel!.startsWith('内嵌歌词');
   String get name => p.basename(path);
 }
 
 /// 平台识别引擎：输入音频文件路径与模型路径，输出带时间戳分段。
 /// onStage 汇报 converting / recognizing 及 0~1 进度。
 abstract class TranscribeEngine {
+  /// ffprobe 元数据兜底读取内嵌歌词；本地标签解析在 core 中先行。
+  Future<EmbeddedLyrics?> readEmbeddedLyrics(String audioPath);
+
   Future<List<Segment>> transcribe({
     required String audioPath,
     required String modelPath,
@@ -209,17 +266,30 @@ class AppController extends ChangeNotifier {
 
   void addFiles(Iterable<String> paths) {
     var added = 0;
+    var unsupported = 0;
     for (final path in paths) {
-      final ext = p.extension(path).replaceFirst('.', '').toLowerCase();
-      if (!supportedExtensions.contains(ext)) continue;
       if (jobs.any((j) => j.path == path)) continue;
+      final reason = encryptedFormatReason(path);
+      final ext = fileExtension(path);
+      if (reason != null) {
+        final job = Job(path)
+          ..status = JobStatus.error
+          ..error = reason;
+        jobs.add(job);
+        unsupported++;
+        added++;
+        continue;
+      }
+      if (!supportedExtensions.contains(ext)) continue;
       jobs.add(Job(path));
       added++;
     }
     selected ??= jobs.isEmpty ? null : jobs.first;
     statusLine = added > 0
-        ? '已加入 $added 个文件，队列共 ${jobs.length} 个'
-        : '没有可识别的音频文件（支持 ${supportedExtensions.join('/')}）';
+        ? unsupported > 0
+            ? '已加入 $added 个文件，其中 $unsupported 个为平台加密格式，不支持识别'
+            : '已加入 $added 个文件，队列共 ${jobs.length} 个'
+        : '没有可识别的音频文件（支持 MP3/FLAC/M4A/WAV/OGG/WMA/AIFF/APE 等）';
     notifyListeners();
   }
 
@@ -227,7 +297,7 @@ class AppController extends ChangeNotifier {
     final files = await FilePicker.pickFiles(
       dialogTitle: '选择音频文件',
       type: FileType.custom,
-      allowedExtensions: supportedExtensions,
+      allowedExtensions: pickerExtensions,
     );
     addFiles(files.map((f) => f.path).whereType<String>());
   }
@@ -248,11 +318,9 @@ class AppController extends ChangeNotifier {
 
   Future<void> runQueue() async {
     if (busy) return;
-    if (!modelReady) {
-      setStatus('请先下载模型（默认 small，约 466 MB）');
-      return;
-    }
-    final pending = jobs.where((j) => j.status != JobStatus.done).toList();
+    final pending = jobs
+        .where((j) => j.status != JobStatus.done && j.status != JobStatus.error)
+        .toList();
     if (pending.isEmpty) {
       setStatus('队列里没有待识别的文件');
       return;
@@ -267,12 +335,59 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _runJob(Job job) async {
+  /// 忽略内嵌歌词，强制用 whisper 重新识别并覆盖当前结果。
+  Future<void> rerunJobWithWhisper(Job job) async {
+    if (busy) return;
+    if (!modelReady) {
+      setStatus('请先下载模型（默认 small，约 466 MB）');
+      return;
+    }
+    busy = true;
+    notifyListeners();
+    await _runJob(job, forceWhisper: true);
+    busy = false;
+    notifyListeners();
+  }
+
+  Future<void> _runJob(Job job, {bool forceWhisper = false}) async {
     try {
+      final encryptedReason = encryptedFormatReason(job.path);
+      if (encryptedReason != null) {
+        throw Exception(encryptedReason);
+      }
       job.status = JobStatus.converting;
       job.progress = 0;
       job.error = null;
       selected = job;
+      statusLine = forceWhisper
+          ? '正在用 whisper 重新识别 ${job.name} …'
+          : '正在读取 ${job.name} 的内嵌歌词 …';
+      notifyListeners();
+
+      if (!forceWhisper) {
+        final embedded = await readEmbeddedLyricsFromTags(job.path) ??
+            await _engine.readEmbeddedLyrics(job.path);
+        if (embedded != null && embedded.lines.isNotEmpty) {
+          job.segments = [
+            for (final line in embedded.lines)
+              Segment(line.startMs, line.endMs, line.text),
+          ];
+          job.sourceLabel = '内嵌歌词 · ${embedded.tagType}';
+          job.status = JobStatus.done;
+          job.progress = 1;
+          statusLine = '${job.name} 已读取内嵌歌词，共 ${job.segments.length} 行（无需模型）';
+          notifyListeners();
+          return;
+        }
+      }
+
+      if (!modelReady) {
+        job.status = JobStatus.waiting;
+        job.progress = 0;
+        statusLine = '${job.name} 没有内嵌歌词，请先下载模型再识别';
+        notifyListeners();
+        return;
+      }
       statusLine = '正在转换 ${job.name} …';
       notifyListeners();
       final modelPath = (await modelFile()).path;
@@ -289,6 +404,7 @@ class AppController extends ChangeNotifier {
           notifyListeners();
         },
       );
+      job.sourceLabel = 'whisper 识别';
       job.status = JobStatus.done;
       job.progress = 1;
       statusLine = job.segments.isEmpty

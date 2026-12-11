@@ -44,8 +44,11 @@ jobs:
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_pkg -Force
           $ffmpeg = Get-ChildItem ffmpeg_pkg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           if (-not $ffmpeg) { throw "ffmpeg.exe not found in archive" }
+          $ffprobe = Get-ChildItem ffmpeg_pkg -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          if (-not $ffprobe) { throw "ffprobe.exe not found in archive" }
           New-Item -ItemType Directory -Force -Path dist/tools/ffmpeg | Out-Null
           Copy-Item $ffmpeg.FullName dist/tools/ffmpeg/ffmpeg.exe
+          Copy-Item $ffprobe.FullName dist/tools/ffmpeg/ffprobe.exe
 
       - name: Download whisper.cpp Windows binary
         shell: pwsh
@@ -198,4 +201,4 @@ jobs:
 
             首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像；两平台模型通用）。
             支持多文件排队、语言选择、逐行编辑、导出 LRC / TXT / SRT、复制全文；安卓版另支持从其他 App 分享音频进来、分享导出。
-            注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。安卓系统不支持 WMA / AIFF，请先转 MP3。
+            支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF / APE / AMR / TTA / WV / SPX 等常见音频格式；有内嵌歌词时优先直接读取并标注来源，也可重新用 whisper 识别覆盖。平台版权加密格式（ncm / mflac / kgm / kgg 等）不支持。注意：伴奏会影响识别准确率，纯音乐可能无结果或出现幻觉文本，导出前请检查。

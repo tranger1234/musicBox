@@ -217,7 +217,7 @@ class _MobileHomeState extends State<MobileHome>
           ),
           const SizedBox(height: 5),
           const Text(
-            'MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS\n可多选排队，也支持从其他 App 分享进来',
+            'MP3 / FLAC / M4A / WAV / OGG / WMA / AIFF / APE 等\n可多选排队，也支持从其他 App 分享进来',
             textAlign: TextAlign.center,
             style:
                 TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.55),
@@ -441,6 +441,17 @@ class _MobileHomeState extends State<MobileHome>
                     ),
                   ],
                 ),
+                if (job != null && job.sourceLabel != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '来源：${job.sourceLabel}',
+                    style: const TextStyle(
+                      color: Color(0xFF7DD3FC),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (job != null && job.segments.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Wrap(
@@ -471,6 +482,11 @@ class _MobileHomeState extends State<MobileHome>
                         Icons.ios_share_rounded,
                         '分享',
                         () => _shareSheet(job),
+                      ),
+                      _chipButton(
+                        Icons.refresh_rounded,
+                        '重新识别',
+                        c.busy ? null : () => c.rerunJobWithWhisper(job),
                       ),
                     ],
                   ),
@@ -752,10 +768,10 @@ class _MobileHomeState extends State<MobileHome>
               ),
               SizedBox(height: 10),
               Text(
-                'musicBox v1.1.0 · 本地离线识别，音频不上传。\n'
+                'musicBox v1.2.0 · 本地离线识别，音频不上传。\n'
                 '引擎 whisper.cpp，模型与 Windows 版通用。\n'
-                '安卓支持 MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS；'
-                'WMA / AIFF 为系统编解码不支持的格式，请先转成 MP3。\n'
+                '安卓内置 FFmpeg，支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF / APE / AMR / TTA / WV / SPX 等格式；'
+                '有内嵌歌词时优先直接读取，也可重新用 whisper 识别覆盖。平台版权加密格式不支持。\n'
                 '伴奏越强、人声越弱，准确率越低；纯音乐可能无结果或出现幻觉文本，导出前请人工检查。',
                 style: TextStyle(
                   color: Colors.white60,
@@ -869,7 +885,7 @@ class _MobileHomeState extends State<MobileHome>
     );
   }
 
-  Widget _chipButton(IconData icon, String label, VoidCallback onPressed) {
+  Widget _chipButton(IconData icon, String label, VoidCallback? onPressed) {
     return GestureDetector(
       onTap: onPressed,
       child: Container(

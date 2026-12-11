@@ -105,3 +105,13 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+
+dependencies {
+    // 安卓内置 FFmpeg（LGPL-3.0 音频版）：与 Windows 版统一解码能力，
+    // 支持 WMA/AIFF/APE/AMR/TTA/WV/SPX 等系统 MediaCodec 不支持的格式。
+    // 维护版 fork，arm64-v8a + x86_64，SDK 35 / 16 KB 页对齐。
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7")
+    // ffmpeg-kit 的 AbstractSession 引用该类，维护版 AAR 未传递声明，需显式补上。
+    implementation("com.arthenica:smart-exception-java:0.2.1")
+}

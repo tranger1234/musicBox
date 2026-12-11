@@ -3,12 +3,27 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'core.dart';
+import 'embedded_lyrics.dart';
 
-/// 安卓引擎：Kotlin 侧 MediaExtractor/MediaCodec 解码为 16kHz 单声道 PCM，
+/// 安卓引擎：Kotlin 侧内置 FFmpeg 解码为 16kHz 单声道 PCM，
 /// JNI 调 whisper.cpp（与 Windows 版同一套 ggml 模型）识别。
 class AndroidEngine implements TranscribeEngine {
   static const _method = MethodChannel('musicbox/engine');
   static const _progress = EventChannel('musicbox/engine_progress');
+
+  @override
+  Future<EmbeddedLyrics?> readEmbeddedLyrics(String audioPath) async {
+    try {
+      final text = await _method.invokeMethod<String>('readEmbeddedLyrics', {
+        'audioPath': audioPath,
+      });
+      if (text == null || text.trim().isEmpty) return null;
+      final lines = parseLyricText(text);
+      return lines.isEmpty ? null : EmbeddedLyrics(lines, 'ffprobe 元数据');
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<List<Segment>> transcribe({

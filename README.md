@@ -7,7 +7,8 @@
 ## 功能
 
 - 拖拽（Windows）或选择音频文件，可多选排队依次识别；安卓还支持从其他 App 分享音频进来
-- Windows 支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF（ffmpeg 统一转换）；安卓支持 MP3 / FLAC / M4A / WAV / OGG / AAC / OPUS（系统 MediaCodec 解码，WMA / AIFF 系统不支持，请先转 MP3）
+- Windows 与安卓均内置 FFmpeg，支持 MP3 / FLAC / M4A / M4B / WAV / OGG / OGA / AAC / WMA / OPUS / AIFF / APE / AMR / AWB / TTA / WV / SPX 等常见音频格式
+- 优先读取文件内嵌歌词：ID3 SYLT/USLT、FLAC/Ogg/Opus Vorbis LYRICS、MP4 ©lyr、APE Lyrics，并以 ffprobe 元数据兜底；结果会标注「内嵌歌词」来源，也可点「重新识别」用 whisper 覆盖。没有内嵌歌词时走 whisper 识别
 - 语言可选：中文（默认）/ 自动检测 / 英文 / 日文 / 韩文
 - 模型三档：tiny（约 75 MB）/ base（约 142 MB）/ small（约 466 MB，中文歌词推荐）
 - 识别进度实时显示，结果按时间戳分行展示
@@ -20,7 +21,7 @@
 2. 解压到任意文件夹，双击 `musicBox.exe` 即可，免安装
 3. 首次使用先点「下载模型」：默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像。模型存在应用数据目录，只需下载一次
 
-发布包里已内置 ffmpeg 和 whisper.cpp 的 Windows 二进制（在 `tools/` 目录），不要删。
+发布包里已内置 ffmpeg、ffprobe 和 whisper.cpp 的 Windows 二进制（在 `tools/` 目录），不要删。
 
 运行环境：Windows 10 / 11（64 位）。自 v1.0.1 起发布包已内置 VC++ 运行库（`vcruntime140.dll` 等，与 `musicBox.exe` 同级），**无需另行安装 Visual C++ Redistributable**。
 
@@ -37,6 +38,8 @@
 - **双击报错「找不到 VCRUNTIME140_1.dll」**：这是 v1.0.0 的问题（未内置 VC++ 运行库），升级到 v1.0.1 或更新版本即可解决，不用装任何运行库。
 
 ## 已知限制
+
+- **平台版权加密格式不支持**：ncm / mflac / mgg / kgm / kgg（含 .kgg.flac 双后缀伪装）/ qmc 等文件无法识别，软件会明确提示；请使用同首歌的普通音频文件
 
 - **伴奏干扰**：whisper 本是语音识别模型，伴奏越强、人声越弱，准确率越低；现场版、说唱、合唱更难
 - 模型越大越准但越慢：small 在普通 CPU 上识别一首 4 分钟的歌通常需要几分钟
@@ -56,11 +59,11 @@ flutter pub get
 flutter run -d windows   # 或 flutter run -d <安卓设备>
 ```
 
-发布由 GitHub Actions 自动完成：推送 `v*` 标签后，windows-latest 编译 Windows 版并打包 ffmpeg 与 whisper.cpp 二进制，ubuntu-latest 编译安卓 APK（whisper.cpp 源码经 CMake/NDK 静态编入，固定 v1.9.5），两者一起创建 Release。安卓 release 签名密钥不进仓库：CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64` 等）注入，本地构建可在 `android/key.properties` 配置（格式见 `android/app/build.gradle.kts`），未配置时回退 debug 签名。
+发布由 GitHub Actions 自动完成：推送 `v*` 标签后，windows-latest 编译 Windows 版并打包 ffmpeg 与 whisper.cpp 二进制，ubuntu-latest 编译安卓 APK（whisper.cpp 源码经 CMake/NDK 静态编入，固定 v1.9.5；FFmpeg 由 Maven 依赖 `dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.7` 提供），两者一起创建 Release。安卓 release 签名密钥不进仓库：CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64` 等）注入，本地构建可在 `android/key.properties` 配置（格式见 `android/app/build.gradle.kts`），未配置时回退 debug 签名。
 
 
 ## 致谢
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp)（MIT）与 OpenAI Whisper 模型
-- [FFmpeg](https://ffmpeg.org)（发布包内为 BtbN win64 lgpl 静态构建）
+- [FFmpeg](https://ffmpeg.org)（Windows 发布包内为 BtbN win64 LGPL 静态构建；安卓使用维护版 [FFmpegKit](https://github.com/ffmpegkit-maintained/ffmpeg) 的 `ffmpeg-kit-audio` 8.1.7，LGPL-3.0）
 - 界面视觉参考 [LeiBox](https://leibox.pantoria.cn) 组件库的液态玻璃导航、玻璃卡片、胶囊状态与点阵加载

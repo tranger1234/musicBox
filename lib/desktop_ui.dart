@@ -153,7 +153,7 @@ class _DesktopHomeState extends State<DesktopHome> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'MP3 / FLAC / M4A / WAV / OGG / AAC / WMA，可多选排队',
+              'MP3 / FLAC / M4A / WAV / OGG / WMA / AIFF / APE 等，可多选排队',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -446,6 +446,11 @@ class _DesktopHomeState extends State<DesktopHome> {
                 const Spacer(),
               if (job != null && job.segments.isNotEmpty) ...[
                 TextButton.icon(
+                  onPressed: c.busy ? null : () => c.rerunJobWithWhisper(job),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('重新识别'),
+                ),
+                TextButton.icon(
                   onPressed: () => c.copyAll(job),
                   icon: const Icon(Icons.copy_rounded, size: 16),
                   label: const Text('复制全文'),
@@ -473,6 +478,17 @@ class _DesktopHomeState extends State<DesktopHome> {
               ],
             ],
           ),
+          if (job != null && job.sourceLabel != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              '来源：${job.sourceLabel}',
+              style: const TextStyle(
+                color: Color(0xFF7DD3FC),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           const Text(
             '每行可直接点击修改，导出时会用修改后的文字',

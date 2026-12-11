@@ -42,7 +42,13 @@ class MainActivity : FlutterActivity() {
         )
 
         MethodChannel(messenger, "musicbox/engine").setMethodCallHandler { call, result ->
-            if (call.method == "transcribe") {
+            if (call.method == "readEmbeddedLyrics") {
+                val audioPath = call.argument<String>("audioPath") ?: ""
+                executor.execute {
+                    val lyrics = FfmpegDecoder.readEmbeddedLyrics(audioPath)
+                    mainHandler.post { result.success(lyrics) }
+                }
+            } else if (call.method == "transcribe") {
                 val audioPath = call.argument<String>("audioPath") ?: ""
                 val modelPath = call.argument<String>("modelPath") ?: ""
                 val language = call.argument<String>("language") ?: "zh"
@@ -115,7 +121,7 @@ class MainActivity : FlutterActivity() {
         language: String,
     ): List<Map<String, Any>> {
         emitProgress("converting", 0.0)
-        val pcm = AudioDecoder.decodeToPcm16kMono(audioPath) { p ->
+        val pcm = FfmpegDecoder.decodeToPcm16kMono(audioPath, cacheDir) { p ->
             emitProgress("converting", p)
         }
         emitProgress("recognizing", 0.0)
