@@ -102,6 +102,21 @@ class AndroidPlatform {
     }
   }
 
+  /// 实验性 FP16 引擎开关（默认关；开启可能闪退，重启 App 生效）。
+  static Future<bool> experimentalFast() async {
+    try {
+      return await _channel.invokeMethod<bool>('getExperimentalFast') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setExperimentalFast(bool enabled) async {
+    try {
+      await _channel.invokeMethod('setExperimentalFast', {'enabled': enabled});
+    } catch (_) {}
+  }
+
   /// 分享诊断日志（识别崩溃/失败时导出给开发者排查）。
   static Future<bool> shareLog() async {
     try {

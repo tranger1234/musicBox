@@ -5,10 +5,13 @@ import java.io.File
 /**
  * whisper.cpp JNI 桥。模型文件与 Windows 版通用（ggml-*.bin）。
  *
- * 双变体（v1.2.2 起）：fast 库按 armv8-a+fp16 编译，
- * 全核都有 asimdhp 才加载；否则加载 armv8-a 基线库
- * （慢一些但所有 arm64 都能跑）。v1.2.1 的 armv8.2+dotprod
- * 单变体在真机一识别就闪退，已弃用。
+ * 引擎选择（v1.2.3 起，能跑优先）：
+ * 默认加载 armv8-a 基线库——v1.2.0 已在真机验证可跑。
+ * fast 库（armv8-a+fp16）在 iQOO 13（骁龙 8 Elite，Android 17）
+ * 上模型加载阶段 SIGABRT（v1.2.2 诊断日志实锤：库能加载、
+ * 崩溃记录能装，崩在 nativeTranscribe 首个进度回调之前），
+ * 确切断言点无 tombstone 不敢断言，故 fast 降为设置页手动
+ * 开启的实验选项，默认关，开启后重启 App 生效。
  */
 object CpuFeatures {
 
@@ -38,21 +41,56 @@ object CpuFeatures {
         if (cpuFeatures.isEmpty()) "（读不到 /proc/cpuinfo Features）"
         else cpuFeatures.sorted().joinToString(" ")
 
-    fun selectedVariant(): String =
-        if (cpuFeatures.containsAll(fastRequired)) "fast (fp16)"
-        else "base (armv8-a 基线，缺 ${fastRequired.filter { it !in cpuFeatures }})"
+    /** 实验性 fast 引擎开关（设置页手动开，默认关；见 EnginePrefs）。 */
+    @Volatile var experimentalFastEnabled: Boolean = false
 
+    fun useFast(): Boolean =
+        experimentalFastEnabled && cpuFeatures.containsAll(fastRequired)
+
+    fun selectedVariant(): String = when {
+        useFast() -> "fast (fp16，实验选项已开启)"
+        experimentalFastEnabled ->
+            "base (armv8-a 基线，实验选项已开但缺 ${fastRequired.filter { it !in cpuFeatures }})"
+        else -> "base (armv8-a 基线，默认)"
+    }
+
+}
+
+/** 实验性 fast 引擎开关的持久化（SharedPreferences，默认关）。 */
+object EnginePrefs {
+    private const val PREFS = "musicbox_engine"
+    private const val KEY_FAST = "experimental_fast_engine"
+
+    fun init(context: android.content.Context) {
+        try {
+            CpuFeatures.experimentalFastEnabled = context
+                .getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .getBoolean(KEY_FAST, false)
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun setExperimentalFast(context: android.content.Context, enabled: Boolean) {
+        try {
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_FAST, enabled).apply()
+            CpuFeatures.experimentalFastEnabled = enabled
+            AppLog.log("实验性 FP16 引擎开关已${if (enabled) "开启" else "关闭"}（重启 App 后生效）")
+        } catch (_: Throwable) {
+        }
+    }
 }
 
 object WhisperBridge {
     init {
-        val lib = if (CpuFeatures.cpuFeatures.containsAll(CpuFeatures.fastRequired)) {
+        val lib = if (CpuFeatures.useFast()) {
             "musicbox_whisper_fast"
         } else {
             "musicbox_whisper"
         }
-        AppLog.log("加载识别引擎库 lib$lib.so，CPU 特性: ${CpuFeatures.cpuFeaturesSummary()}")
+        AppLog.log("加载识别引擎库 lib$lib.so 之前，CPU 特性: ${CpuFeatures.cpuFeaturesSummary()}")
         System.loadLibrary(lib)
+        AppLog.log("识别引擎库 lib$lib.so 加载完成")
     }
 
     fun interface ProgressCallback {

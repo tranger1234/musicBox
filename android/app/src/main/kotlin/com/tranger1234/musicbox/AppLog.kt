@@ -36,6 +36,7 @@ object AppLog {
                     "android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} " +
                     "abi=${Build.SUPPORTED_ABIS.joinToString(",")}"
             )
+            EnginePrefs.init(context)
             log("CPU 特性（全核交集）: ${CpuFeatures.cpuFeaturesSummary()}")
             log("识别引擎变体（将加载）: ${CpuFeatures.selectedVariant()}")
         } catch (_: Throwable) {

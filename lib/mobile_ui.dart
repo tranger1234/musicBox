@@ -774,6 +774,9 @@ class _MobileHomeState extends State<MobileHome>
                 style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.6),
               ),
               const SizedBox(height: 14),
+              const SizedBox(height: 6),
+              _ExperimentalFastToggle(),
+              const SizedBox(height: 14),
               _glassButton(
                 icon: Icons.bug_report_rounded,
                 label: '导出诊断日志',
@@ -797,7 +800,7 @@ class _MobileHomeState extends State<MobileHome>
               ),
               SizedBox(height: 10),
               Text(
-                'musicBox v1.2.2 · 本地离线识别，音频不上传。\n'
+                'musicBox v1.2.3 · 本地离线识别，音频不上传。\n'
                 '引擎 whisper.cpp，模型与 Windows 版通用。\n'
                 '安卓内置 FFmpeg，支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF / APE / AMR / TTA / WV / SPX 等格式；'
                 '有内嵌歌词时优先直接读取，也可重新用 whisper 识别覆盖。平台版权加密格式不支持。\n'
@@ -1161,6 +1164,52 @@ class _AuroraBackgroundState extends State<_AuroraBackground>
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// 实验性 FP16 引擎开关（默认关）。fast 引擎在部分机型模型加载阶段
+/// 闪退（v1.2.2 真机日志），默认用已验证的基线引擎；此开关仅供
+/// 愿意尝鲜的用户手动开启，重启 App 后生效。
+class _ExperimentalFastToggle extends StatefulWidget {
+  @override
+  State<_ExperimentalFastToggle> createState() =>
+      _ExperimentalFastToggleState();
+}
+
+class _ExperimentalFastToggleState extends State<_ExperimentalFastToggle> {
+  bool? _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    AndroidPlatform.experimentalFast().then((v) {
+      if (mounted) setState(() => _enabled = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            '实验性 FP16 加速引擎（默认关，开启后重启 App 生效，'
+            '部分机型可能闪退）',
+            style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.6),
+          ),
+        ),
+        Switch(
+          value: _enabled ?? false,
+          onChanged: _enabled == null
+              ? null
+              : (v) async {
+                  setState(() => _enabled = v);
+                  await AndroidPlatform.setExperimentalFast(v);
+                },
+        ),
+      ],
     );
   }
 }

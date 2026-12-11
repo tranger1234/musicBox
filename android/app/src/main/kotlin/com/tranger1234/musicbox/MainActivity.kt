@@ -106,6 +106,14 @@ class MainActivity : FlutterActivity() {
                     result.success(shareTextFile(fileName, content))
                 }
                 "shareLog" -> result.success(shareLog())
+                "getExperimentalFast" ->
+                    result.success(CpuFeatures.experimentalFastEnabled)
+                "setExperimentalFast" -> {
+                    EnginePrefs.setExperimentalFast(
+                        this, call.argument<Boolean>("enabled") ?: false
+                    )
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

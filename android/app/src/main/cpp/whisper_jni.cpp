@@ -87,6 +87,18 @@ jstring makeJavaString(JNIEnv *env, const std::string &s) {
 // 保证下次真机闪退有据可查（日志最后一行即崩溃点附近）。
 char g_crashLogPath[512] = {0};
 
+// 识别关键步骤落诊断日志：崩溃时最后一行即崩溃点（v1.2.3 细化，
+// 上一版只能看到「native 识别开始」，分不清模型加载还是首段计算）。
+void logStep(const char *step) {
+    if (!g_crashLogPath[0]) return;
+    int fd = open(g_crashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
+    if (fd < 0) return;
+    char buf[256];
+    int n = snprintf(buf, sizeof(buf), "native 步骤: %s\n", step);
+    if (n > 0) (void)write(fd, buf, (size_t)n);
+    close(fd);
+}
+
 void crashSignalHandler(int sig) {
     if (g_crashLogPath[0]) {
         int fd = open(g_crashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
@@ -142,14 +154,17 @@ Java_com_tranger1234_musicbox_WhisperBridge_nativeTranscribe(
     LOGI("transcribe: model=%s lang=%s samples=%d (%.1fs)", model.c_str(),
          lang.c_str(), (int)nSamples, nSamples / (double)kSampleRate);
 
+    logStep("nativeTranscribe 进入，开始加载模型");
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;
     whisper_context *ctx =
             whisper_init_from_file_with_params(model.c_str(), cparams);
     if (!ctx) {
         LOGE("failed to load model: %s", model.c_str());
+        logStep("模型加载失败（返回空）");
         return nullptr;
     }
+    logStep("模型加载完成");
 
     whisper_full_params params =
             whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
@@ -222,7 +237,9 @@ Java_com_tranger1234_musicbox_WhisperBridge_nativeTranscribe(
             chunkFloat[i] = chunkRaw[i] / 32768.0f;
         }
 
+        if (chunk == 0) logStep("首段识别开始");
         const int rc = whisper_full(ctx, params, chunkFloat.data(), len);
+        if (chunk == 0) logStep("首段识别完成");
         if (rc != 0) {
             LOGE("whisper_full failed chunk %d/%d rc=%d", chunk + 1,
                  chunkCount, rc);
