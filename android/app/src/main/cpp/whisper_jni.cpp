@@ -5,8 +5,10 @@
 #include <jni.h>
 #include <android/log.h>
 #include <algorithm>
+#include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <unistd.h>
 #include <string>
 #include <vector>
@@ -81,7 +83,46 @@ jstring makeJavaString(JNIEnv *env, const std::string &s) {
     return static_cast<jstring>(result);
 }
 
+// native 信号崩溃记录：崩前把信号号写进诊断日志，再恢复默认处理照常崩溃，
+// 保证下次真机闪退有据可查（日志最后一行即崩溃点附近）。
+char g_crashLogPath[512] = {0};
+
+void crashSignalHandler(int sig) {
+    if (g_crashLogPath[0]) {
+        int fd = open(g_crashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
+        if (fd >= 0) {
+            char buf[128];
+            int n = snprintf(buf, sizeof(buf),
+                             "native 信号崩溃 signal=%d（%s）\n", sig,
+                             sig == SIGILL ? "SIGILL 非法指令"
+                             : sig == SIGSEGV ? "SIGSEGV 段错误"
+                             : sig == SIGABRT ? "SIGABRT"
+                                              : "其他");
+            if (n > 0) (void)write(fd, buf, (size_t)n);
+            close(fd);
+        }
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
 }  // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tranger1234_musicbox_WhisperBridge_nativeInstallCrashHandler(
+        JNIEnv *env, jobject /*thiz*/, jstring logPath) {
+    const std::string path = jstringToStd(env, logPath);
+    snprintf(g_crashLogPath, sizeof(g_crashLogPath), "%s", path.c_str());
+    struct sigaction sa {};
+    sa.sa_handler = crashSignalHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGILL, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+    sigaction(SIGBUS, &sa, nullptr);
+    sigaction(SIGFPE, &sa, nullptr);
+}
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_tranger1234_musicbox_WhisperBridge_nativeTranscribe(
@@ -103,7 +144,6 @@ Java_com_tranger1234_musicbox_WhisperBridge_nativeTranscribe(
 
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;
-    cparams.flash_attn = true;
     whisper_context *ctx =
             whisper_init_from_file_with_params(model.c_str(), cparams);
     if (!ctx) {
@@ -121,7 +161,6 @@ Java_com_tranger1234_musicbox_WhisperBridge_nativeTranscribe(
     params.print_timestamps = false;
     params.print_special = false;
     params.suppress_blank = true;
-    params.suppress_nst = true;
     // 关键速度修复：默认 temperature_inc=0.2 + best_of=5 时，音乐类音频
     // 很容易不满足熵/置信阈值，同一段会被升温重试最多 6 轮、每轮 5 个候选，
     // 手机上等于慢几十倍。歌词识别单轮贪心足够，关掉重试。

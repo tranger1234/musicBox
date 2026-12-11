@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AppLog.init(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         EventChannel(messenger, "musicbox/engine_progress").setStreamHandler(
@@ -58,6 +59,7 @@ class MainActivity : FlutterActivity() {
                         val segments = transcribe(audioPath, modelPath, language)
                         mainHandler.post { result.success(segments) }
                     } catch (e: OutOfMemoryError) {
+                        AppLog.log("识别内存不足", e)
                         // 内存不足不能闪退：明确提示换小模型
                         mainHandler.post {
                             result.error(
@@ -67,6 +69,7 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                     } catch (e: Throwable) {
+                        AppLog.log("识别失败", e)
                         mainHandler.post {
                             result.error(
                                 "transcribe_failed",
@@ -102,6 +105,7 @@ class MainActivity : FlutterActivity() {
                     val content = call.argument<String>("content") ?: ""
                     result.success(shareTextFile(fileName, content))
                 }
+                "shareLog" -> result.success(shareLog())
                 else -> result.notImplemented()
             }
         }
@@ -129,27 +133,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** native 库按 armv8.2+fp16 编译，老芯片直接执行会闪退，提前拦截。 */
-    private fun checkCpuFeatures() {
-        val features = try {
-            File("/proc/cpuinfo").readLines()
-                .firstOrNull { it.startsWith("Features") } ?: return
-        } catch (_: Exception) {
-            return // 读不到就不拦，交给 native
-        }
-        if (!features.contains("asimdhp")) {
-            throw Exception(
-                "这台手机的处理器太旧，不支持识别引擎需要的 FP16 加速，无法在本机识别"
-            )
-        }
-    }
-
     private fun transcribe(
         audioPath: String,
         modelPath: String,
         language: String,
     ): List<Map<String, Any>> {
-        checkCpuFeatures()
+        // CPU 特性与引擎变体选择在 WhisperBridge 里（全核交集，
+        // 特性不全走基线库，不再拦截报错、更不会闪退）。
+        val audioFile = File(audioPath)
+        AppLog.log(
+            "识别开始 audio=${audioFile.name} size=${audioFile.length()} " +
+                "model=${File(modelPath).name} modelSize=${File(modelPath).length()} " +
+                "lang=$language variant=${CpuFeatures.selectedVariant()}"
+        )
         val modelFile = File(modelPath)
         if (!modelFile.exists() || modelFile.length() < 10L * 1024 * 1024) {
             throw Exception("模型文件不完整，请到设置重新下载模型")
@@ -175,14 +171,30 @@ class MainActivity : FlutterActivity() {
         language: String,
     ): List<Map<String, Any>> {
         emitProgress("converting", 0.0)
+        AppLog.log("FFmpeg 解码开始")
         val pcm = FfmpegDecoder.decodeToPcm16kMono(audioPath, cacheDir) { p ->
             emitProgress("converting", p)
         }
+        AppLog.log("FFmpeg 解码完成 samples=${pcm.size} 时长约 ${pcm.size / 16000} 秒")
         emitProgress("recognizing", 0.0)
+        AppLog.log("native 识别开始（崩溃时日志停在这里即 native 层问题）")
+        try {
+            WhisperBridge.nativeInstallCrashHandler(AppLog.path())
+        } catch (e: Throwable) {
+            AppLog.log("安装崩溃记录失败", e)
+        }
+        var lastLoggedPercent = -1
         val lines = WhisperBridge.nativeTranscribe(
             modelPath, pcm, language,
-        ) { percent -> emitProgress("recognizing", percent / 100.0) }
+        ) { percent ->
+            if (percent != lastLoggedPercent) {
+                lastLoggedPercent = percent
+                AppLog.log("识别进度 $percent%")
+            }
+            emitProgress("recognizing", percent / 100.0)
+        }
             ?: throw Exception("whisper 识别失败，模型文件可能已损坏，请重新下载模型")
+        AppLog.log("native 识别完成 segments=${lines.size}")
         return lines.mapNotNull { line ->
             val parts = line.split("\t", limit = 3)
             if (parts.size < 3) null
@@ -268,6 +280,26 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** 分享诊断日志文件（设置页「导出诊断日志」）。 */
+    private fun shareLog(): Boolean {
+        return try {
+            val file = AppLog.file() ?: return false
+            val uri = FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", file,
+            )
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "分享诊断日志"))
+            true
+        } catch (e: Throwable) {
+            AppLog.log("分享日志失败", e)
+            false
         }
     }
 

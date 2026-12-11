@@ -102,6 +102,16 @@ class AndroidPlatform {
     }
   }
 
+  /// 分享诊断日志（识别崩溃/失败时导出给开发者排查）。
+  static Future<bool> shareLog() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('shareLog');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> shareTextFile(String fileName, String content) async {
     try {
       final ok = await _channel.invokeMethod<bool>('shareTextFile', {

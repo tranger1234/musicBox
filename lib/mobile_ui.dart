@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import 'core.dart';
+import 'engine_android.dart';
 import 'widgets.dart';
 
 /// 安卓界面：iOS 26 液态玻璃风格。
@@ -757,6 +758,34 @@ class _MobileHomeState extends State<MobileHome>
           ),
         ),
         const SizedBox(height: 16),
+        LiquidGlass(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '诊断日志',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '识别闪退或失败时，把日志发给开发者就能定位问题。'
+                '日志只含设备型号、CPU 特性和识别步骤，不含音频与歌词内容。',
+                style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.6),
+              ),
+              const SizedBox(height: 14),
+              _glassButton(
+                icon: Icons.bug_report_rounded,
+                label: '导出诊断日志',
+                onPressed: () async {
+                  final ok = await AndroidPlatform.shareLog();
+                  if (!ok) c.setStatus('暂无日志，先识别一次再导出');
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         const LiquidGlass(
           padding: EdgeInsets.fromLTRB(20, 18, 20, 18),
           child: Column(
@@ -768,7 +797,7 @@ class _MobileHomeState extends State<MobileHome>
               ),
               SizedBox(height: 10),
               Text(
-                'musicBox v1.2.0 · 本地离线识别，音频不上传。\n'
+                'musicBox v1.2.2 · 本地离线识别，音频不上传。\n'
                 '引擎 whisper.cpp，模型与 Windows 版通用。\n'
                 '安卓内置 FFmpeg，支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF / APE / AMR / TTA / WV / SPX 等格式；'
                 '有内嵌歌词时优先直接读取，也可重新用 whisper 识别覆盖。平台版权加密格式不支持。\n'
