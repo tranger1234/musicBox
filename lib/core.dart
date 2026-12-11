@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'embedded_lyrics.dart';
 import 'engine_android.dart';
 import 'engine_desktop.dart';
+import 'zh_simplify.dart';
 
 /// 支持的音频格式。Windows 与安卓均由内置 ffmpeg 解码。
 const supportedExtensions = [
@@ -183,6 +184,9 @@ class AppController extends ChangeNotifier {
   String language = 'zh';
   WhisperModel model = whisperModels[2];
   bool useMirror = true;
+
+  /// 中文识别结果繁→简（whisper 中文输出常为繁体）。内嵌歌词不转换。
+  bool zhToSimplified = true;
   bool modelReady = false;
   bool downloading = false;
   double downloadProgress = 0;
@@ -405,6 +409,18 @@ class AppController extends ChangeNotifier {
           notifyListeners();
         },
       );
+      // whisper 中文输出常为繁体，后处理转简体（双平台统一在此覆盖）。
+      // 自动检测时若结果含假名判为日文，不转换以免误伤日文汉字。
+      // 不用 initial prompt 引导简体：音乐场景下提示词有被识别进
+      // 结果文本的污染风险，后处理已足够保证简体输出。
+      if (zhToSimplified &&
+          (language == 'zh' ||
+              (language == 'auto' &&
+                  !job.segments.any((s) => containsKana(s.text))))) {
+        for (final s in job.segments) {
+          s.text = toSimplifiedChinese(s.text);
+        }
+      }
       job.sourceLabel = 'whisper 识别';
       job.status = JobStatus.done;
       job.progress = 1;

@@ -8,7 +8,7 @@
 
 - 拖拽（Windows）或选择音频文件，可多选排队依次识别；安卓还支持从其他 App 分享音频进来
 - Windows 与安卓均内置 FFmpeg，支持 MP3 / FLAC / M4A / M4B / WAV / OGG / OGA / AAC / WMA / OPUS / AIFF / APE / AMR / AWB / TTA / WV / SPX 等常见音频格式
-- 优先读取文件内嵌歌词：ID3 SYLT/USLT、FLAC/Ogg/Opus Vorbis LYRICS、MP4 ©lyr、APE Lyrics，并以 ffprobe 元数据兜底；结果会标注「内嵌歌词」来源，也可点「重新识别」用 whisper 覆盖。没有内嵌歌词时走 whisper 识别
+- 优先读取文件内嵌歌词：ID3 SYLT/USLT、FLAC/Ogg/Opus Vorbis LYRICS、MP4 ©lyr、APE Lyrics，并以 ffprobe 元数据兜底；结果会标注「内嵌歌词」来源，也可点「重新识别」用 whisper 覆盖。没有内嵌歌词时走 whisper 识别。中文识别结果自动繁体转简体（设置里可关，内嵌歌词保持原文）
 - 语言可选：中文（默认）/ 自动检测 / 英文 / 日文 / 韩文
 - 模型三档：tiny（约 75 MB）/ base（约 142 MB）/ small（约 466 MB，中文歌词推荐）
 - 识别进度实时显示，结果按时间戳分行展示

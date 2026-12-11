@@ -205,6 +205,23 @@ class _DesktopHomeState extends State<DesktopHome> {
           ),
           Row(
             children: [
+              Switch(
+                value: c.zhToSimplified,
+                onChanged: (v) {
+                  c.zhToSimplified = v;
+                  c.setStatus(c.statusLine);
+                },
+              ),
+              const Expanded(
+                child: Text(
+                  '中文转简体（识别结果繁体自动转简体，内嵌歌词保持原文）',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
               const Text('模型', style: TextStyle(color: Colors.white70)),
               const SizedBox(width: 12),
               Expanded(

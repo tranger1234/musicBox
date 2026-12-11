@@ -680,6 +680,24 @@ class _MobileHomeState extends State<MobileHome>
                     }),
                 ],
               ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Switch(
+                    value: c.zhToSimplified,
+                    onChanged: (v) {
+                      c.zhToSimplified = v;
+                      c.setStatus(c.statusLine);
+                    },
+                  ),
+                  const Expanded(
+                    child: Text(
+                      '中文转简体（识别结果繁体自动转简体，内嵌歌词保持原文）',
+                      style: TextStyle(fontSize: 13.5, color: Colors.white70),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -800,7 +818,7 @@ class _MobileHomeState extends State<MobileHome>
               ),
               SizedBox(height: 10),
               Text(
-                'musicBox v1.2.3 · 本地离线识别，音频不上传。\n'
+                'musicBox v1.2.4 · 本地离线识别，音频不上传。\n'
                 '引擎 whisper.cpp，模型与 Windows 版通用。\n'
                 '安卓内置 FFmpeg，支持 MP3 / FLAC / M4A / WAV / OGG / AAC / WMA / OPUS / AIFF / APE / AMR / TTA / WV / SPX 等格式；'
                 '有内嵌歌词时优先直接读取，也可重新用 whisper 识别覆盖。平台版权加密格式不支持。\n'
