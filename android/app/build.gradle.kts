@@ -57,6 +57,8 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-O3"
+                // 只编 arm64 的 native 库（APK 本来也只打包 arm64）
+                abiFilters += "arm64-v8a"
             }
         }
     }

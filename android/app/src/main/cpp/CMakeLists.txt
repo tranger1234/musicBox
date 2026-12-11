@@ -12,7 +12,9 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 # 没有 FP16 向量运算，f16 模型（small）在手机上慢数倍。
 # armv8.2-a+fp16+dotprod 覆盖 2018 年后的主流芯片（骁龙 845+/天玑/麒麟 980+）；
 # 更老的芯片由 Kotlin 侧查 /proc/cpuinfo 提前拦截报错，不会闪退。
-set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
+endif()
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
