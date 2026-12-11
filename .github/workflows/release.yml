@@ -16,17 +16,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # windows-latest 新镜像 bash 里没了 unzip，flutter-action 解压 SDK 会失败；
-      # Git for Windows 自带 unzip.exe，把它加进 PATH。
-      - name: Add Git usr/bin to PATH (unzip for flutter-action)
+      # windows-latest 新镜像 bash 里没了 unzip，flutter-action 解压 SDK 必失败
+      # （2026-12-11 实测，补 PATH 也无效）。Windows 版手动下载 Flutter SDK，
+      # 用 PowerShell Expand-Archive 解压，不依赖 unzip。
+      - name: Setup Flutter (manual, no unzip dependency)
         shell: pwsh
-        run: echo "C:\Program Files\Git\usr\bin" >> $env:GITHUB_PATH
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+        run: |
+          $releases = Invoke-RestMethod "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json"
+          $stableHash = $releases.current_release.stable
+          $rel = $releases.releases | Where-Object { $_.hash -eq $stableHash } | Select-Object -First 1
+          $url = "https://storage.googleapis.com/flutter_infra_release/releases/$($rel.archive)"
+          Write-Host "Flutter $($rel.version) $url"
+          Invoke-WebRequest $url -OutFile flutter.zip
+          Expand-Archive flutter.zip -DestinationPath C:\flutter-sdk -Force
+          echo "C:\flutter-sdk\flutter\bin" >> $env:GITHUB_PATH
 
       - name: Flutter version
         run: flutter --version
