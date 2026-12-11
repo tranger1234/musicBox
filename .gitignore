@@ -8,3 +8,9 @@ models/
 *.bin
 *.apk
 musicBox-windows-x64.zip
+
+# 签名密钥（不进 git，CI 由 GitHub Secrets 注入）
+keystore/
+*.keystore
+*.jks
+android/key.properties

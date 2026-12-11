@@ -141,7 +141,22 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing; refusing to build with a throwaway debug signature"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/musicbox-release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/musicbox-release.keystore" >> "$GITHUB_ENV"
+
       - name: Build Android APK (arm64)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --target-platform android-arm64
 
       - name: Rename APK
@@ -178,7 +193,8 @@ jobs:
             本地离线把音乐识别成带时间戳的歌词（whisper.cpp），免费、无需 API key，音频不上传。
 
             **Windows 版**：下载 `musicBox-windows-x64.zip`，解压后双击 `musicBox.exe`（已内置 VC++ 运行库）。
-            **安卓版**：下载 `musicBox-android-arm64.apk` 安装（arm64 机型；需允许安装未知来源应用，debug 签名）。
+            **安卓版**：下载 `musicBox-android-arm64.apk` 安装（arm64 机型；需允许安装未知来源应用）。
+            自 v1.1.2 起安卓版使用固定签名证书：从 v1.1.0 / v1.1.1 升级需先卸载旧版再安装（应用内模型会一并删除，需重新下载一次）；v1.1.2 之后每版可直接覆盖安装，模型保留。
 
             首次使用先在应用内下载模型（默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像；两平台模型通用）。
             支持多文件排队、语言选择、逐行编辑、导出 LRC / TXT / SRT、复制全文；安卓版另支持从其他 App 分享音频进来、分享导出。

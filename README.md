@@ -27,7 +27,7 @@
 ## 下载安装（安卓）
 
 1. 到本仓库的 Releases 页面下载 `musicBox-android-arm64.apk`（arm64 机型，绝大多数现代安卓手机）
-2. 安装时允许「安装未知来源应用」；APK 为 debug 签名（与作者其他项目一致），系统若提示风险请确认来源为本仓库后继续
+2. 安装时允许「安装未知来源应用」，系统若提示风险请确认来源为本仓库后继续。自 v1.1.2 起 APK 使用固定签名证书：**从 v1.1.0 / v1.1.1 升级需先卸载旧版再安装**（旧版每版证书不同，无法覆盖；卸载会连应用内模型一起删除，需重新下载一次）；**v1.1.2 之后每版可直接覆盖安装**，模型与数据保留
 3. 首次使用到「设置」页下载模型：默认 small 约 466 MB，国内建议勾选 hf-mirror 镜像，建议 Wi-Fi 下载。模型与 Windows 版通用，只需下载一次
 4. 界面为 iOS 26 液态玻璃风格：首页添加文件并开始识别，歌词页逐行编辑与导出，设置页切换语言 / 模型 / 镜像
 5. 导出文件在系统「下载/musicBox」文件夹，也可通过分享面板发给其他 App；识别全程离线，音频不上传
@@ -56,7 +56,7 @@ flutter pub get
 flutter run -d windows   # 或 flutter run -d <安卓设备>
 ```
 
-发布由 GitHub Actions 自动完成：推送 `v*` 标签后，windows-latest 编译 Windows 版并打包 ffmpeg 与 whisper.cpp 二进制，ubuntu-latest 编译安卓 APK（whisper.cpp 源码经 CMake/NDK 静态编入，固定 v1.9.5），两者一起创建 Release。
+发布由 GitHub Actions 自动完成：推送 `v*` 标签后，windows-latest 编译 Windows 版并打包 ffmpeg 与 whisper.cpp 二进制，ubuntu-latest 编译安卓 APK（whisper.cpp 源码经 CMake/NDK 静态编入，固定 v1.9.5），两者一起创建 Release。安卓 release 签名密钥不进仓库：CI 从 GitHub Secrets（`ANDROID_KEYSTORE_BASE64` 等）注入，本地构建可在 `android/key.properties` 配置（格式见 `android/app/build.gradle.kts`），未配置时回退 debug 签名。
 
 
 ## 致谢
