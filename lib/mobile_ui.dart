@@ -22,9 +22,14 @@ class MobileHome extends StatefulWidget {
 class _MobileHomeState extends State<MobileHome>
     with SingleTickerProviderStateMixin {
   int _tab = 0;
+  // 胶囊位置以 tab 索引为单位（0/1/2），必须放宽 AnimationController
+  // 默认的 0~1 取值范围，否则目标值 2 会被钳在 1，胶囊滑不到「设置」。
+  // 上下各留 1 的余量，让欠阻尼弹簧的过冲能显出来（容器有 ClipRRect 裁剪）。
   late final AnimationController _navAnim = AnimationController(
     vsync: this,
     value: 0,
+    lowerBound: -1,
+    upperBound: 3,
   );
 
   AppController get c => widget.controller;
@@ -36,15 +41,17 @@ class _MobileHomeState extends State<MobileHome>
   }
 
   void _goTab(int i) {
-    if (i == _tab) return;
     setState(() => _tab = i);
     // 弹簧感滑动：欠阻尼弹簧，高光胶囊带一点过冲落位。
+    // 带上当前速度，快速连点切换时胶囊动量连续、不顿挫；
+    // 点当前 tab 时目标不变、速度为 0，不产生多余动画，
+    // 万一胶囊位置与选中态不一致也能借此重新对齐。
     _navAnim.animateWith(
       SpringSimulation(
         const SpringDescription(mass: 1, stiffness: 260, damping: 19),
         _navAnim.value,
         i.toDouble(),
-        0,
+        _navAnim.velocity,
       ),
     );
   }
