@@ -85,7 +85,8 @@ class WhisperModel {
 const whisperModels = [
   WhisperModel('tiny', 'tiny 极速', 75, '最快，准确率低，适合先试流程'),
   WhisperModel('base', 'base 均衡', 142, '速度与准确率折中'),
-  WhisperModel('small', 'small 推荐', 466, '中文歌词推荐，明显更准但更慢'),
+  WhisperModel('small', 'small 推荐', 466, '中文歌词推荐，明显更准；手机识别一首约 1~3 分钟'),
+  WhisperModel('small-q8_0', 'small 量化版', 252, '精度接近 small，体积与内存减半、识别更快，手机闪退/发热时换它'),
 ];
 
 const languageOptions = <(String, String)>[
@@ -400,7 +401,7 @@ class AppController extends ChangeNotifier {
           job.progress = progress;
           statusLine = stage == JobStatus.converting
               ? '正在转换 ${job.name} …'
-              : '正在识别 ${job.name}（伴奏会影响准确率，耐心等一下）…';
+              : '正在识别 ${job.name}（${(progress * 100).toStringAsFixed(0)}%，伴奏会影响准确率）…';
           notifyListeners();
         },
       );

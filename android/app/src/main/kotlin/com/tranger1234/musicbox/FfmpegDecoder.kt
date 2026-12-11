@@ -19,7 +19,7 @@ class UnsupportedAudioException(message: String) : Exception(message)
 /**
  * 安卓内置 FFmpeg（ffmpeg-kit-audio，LGPL-3.0）解码。
  *
- * 与 Windows 版统一：所有格式都走 FFmpeg 转 16kHz 单声道 float PCM，
+ * 与 Windows 版统一：所有格式都走 FFmpeg 转 16kHz 单声道 PCM，
  * 不再依赖系统 MediaCodec，因此 WMA / AIFF / APE / AMR / TTA / WV / SPX
  * 等系统不支持的格式也能识别。
  */
@@ -80,20 +80,21 @@ object FfmpegDecoder {
     }
 
     /**
-     * 解码为 16kHz 单声道 float PCM。
+     * 解码为 16kHz 单声道 int16 PCM（体积只有 float 的一半，
+     * native 侧分段转 float，避免整首多份拷贝撑爆内存）。
      * [workDir] 为应用缓存目录，临时 raw 文件用完即删。
      */
     fun decodeToPcm16kMono(
         path: String,
         workDir: File,
         onProgress: (Double) -> Unit,
-    ): FloatArray {
+    ): ShortArray {
         val input = File(path)
         if (!input.exists() || input.length() == 0L) {
             throw UnsupportedAudioException("音频文件不存在或为空")
         }
         if (!workDir.exists()) workDir.mkdirs()
-        val output = File.createTempFile("musicbox_pcm_", ".f32le", workDir)
+        val output = File.createTempFile("musicbox_pcm_", ".s16le", workDir)
         val duration = durationMs(path)
         val latch = CountDownLatch(1)
         var completedSession: FFmpegSession? = null
@@ -111,7 +112,7 @@ object FfmpegDecoder {
                     "-vn",
                     "-ac", "1",
                     "-ar", "16000",
-                    "-f", "f32le",
+                    "-f", "s16le",
                     output.absolutePath,
                 ),
                 FFmpegSessionCompleteCallback { session ->
@@ -165,14 +166,20 @@ object FfmpegDecoder {
                 )
             }
             onProgress(1.0)
-            val bytes = output.readBytes()
+            val bytes = try {
+                output.readBytes()
+            } catch (e: OutOfMemoryError) {
+                throw UnsupportedAudioException(
+                    "音频太长、内存不足，请换短一点的文件或关闭其他 App 后重试"
+                )
+            }
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            val floats = FloatArray(bytes.size / 4)
-            buffer.asFloatBuffer().get(floats)
-            if (floats.isEmpty()) {
+            val shorts = ShortArray(bytes.size / 2)
+            buffer.asShortBuffer().get(shorts)
+            if (shorts.isEmpty()) {
                 throw UnsupportedAudioException("没有解码出音频数据，文件可能已损坏")
             }
-            return floats
+            return shorts
         } finally {
             try {
                 output.delete()

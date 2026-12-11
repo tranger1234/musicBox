@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 模型下载需要联网；识别本身完全离线 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 识别耗时较长，防止锁屏后 CPU 休眠/进程被杀导致识别中断 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:label="musicBox"

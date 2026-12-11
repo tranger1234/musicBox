@@ -146,6 +146,11 @@ class DesktopEngine implements TranscribeEngine {
         '-of',
         outPrefix,
         '-pp',
+        // 关温度重试：音乐易触发升温多轮重解码，慢数倍且收益低
+        '-bo',
+        '1',
+        '-tpi',
+        '0',
         '-t',
         '${math.max(2, Platform.numberOfProcessors - 1)}',
       ]);

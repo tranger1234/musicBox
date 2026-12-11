@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
@@ -56,9 +57,22 @@ class MainActivity : FlutterActivity() {
                     try {
                         val segments = transcribe(audioPath, modelPath, language)
                         mainHandler.post { result.success(segments) }
-                    } catch (e: Exception) {
+                    } catch (e: OutOfMemoryError) {
+                        // 内存不足不能闪退：明确提示换小模型
                         mainHandler.post {
-                            result.error("transcribe_failed", e.message, null)
+                            result.error(
+                                "transcribe_failed",
+                                "内存不足，识别已停止。请到设置换 base 或 tiny 模型，或关闭其他 App 后重试",
+                                null,
+                            )
+                        }
+                    } catch (e: Throwable) {
+                        mainHandler.post {
+                            result.error(
+                                "transcribe_failed",
+                                e.message ?: "识别失败（${e.javaClass.simpleName}）",
+                                null,
+                            )
                         }
                     }
                 }
@@ -115,7 +129,47 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** native 库按 armv8.2+fp16 编译，老芯片直接执行会闪退，提前拦截。 */
+    private fun checkCpuFeatures() {
+        val features = try {
+            File("/proc/cpuinfo").readLines()
+                .firstOrNull { it.startsWith("Features") } ?: return
+        } catch (_: Exception) {
+            return // 读不到就不拦，交给 native
+        }
+        if (!features.contains("asimdhp")) {
+            throw Exception(
+                "这台手机的处理器太旧，不支持识别引擎需要的 FP16 加速，无法在本机识别"
+            )
+        }
+    }
+
     private fun transcribe(
+        audioPath: String,
+        modelPath: String,
+        language: String,
+    ): List<Map<String, Any>> {
+        checkCpuFeatures()
+        val modelFile = File(modelPath)
+        if (!modelFile.exists() || modelFile.length() < 10L * 1024 * 1024) {
+            throw Exception("模型文件不完整，请到设置重新下载模型")
+        }
+        // 识别期间持 WakeLock：锁屏后 CPU 不休眠、进程不被轻易杀掉，
+        // 避免识别几分钟后中断消失（用户感知为闪退）。
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK, "musicbox:transcribe"
+        )
+        wakeLock.setReferenceCounted(false)
+        wakeLock.acquire(60 * 60 * 1000L)
+        try {
+            return transcribeLocked(audioPath, modelPath, language)
+        } finally {
+            if (wakeLock.isHeld) wakeLock.release()
+        }
+    }
+
+    private fun transcribeLocked(
         audioPath: String,
         modelPath: String,
         language: String,
